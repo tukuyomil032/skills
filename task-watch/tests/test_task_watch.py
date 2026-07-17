@@ -118,6 +118,36 @@ class TaskWatchCliTests(unittest.TestCase):
             self.assertFalse(marker.exists())
             self.assertIn("--", result.stderr)
 
+    def test_flushed_output_without_newline_resets_idle_activity(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            summary = root / "activity.json"
+            code = (
+                "import sys, time; "
+                "time.sleep(0.15); sys.stdout.write('tick'); sys.stdout.flush(); "
+                "time.sleep(0.15); print(' done')"
+            )
+            result = self.run_watch(
+                "--log", str(root / "activity.log"),
+                "--json-summary", str(summary),
+                "--idle-seconds", "0.22",
+                "--heartbeat-seconds", "0",
+                "--",
+                sys.executable, "-u", "-c", code,
+            )
+            payload = json.loads(summary.read_text(encoding="utf-8"))
+        self.assertEqual(result.returncode, 0)
+        self.assertFalse(payload["idle_observed"])
+        self.assertIn("tick done", result.stdout)
+
+    def test_summary_collector_state_is_bounded(self) -> None:
+        collector = MODULE.BoundedEvidenceCollector(limit=5, max_line_chars=64)
+        collector.feed("".join(f"WARN item {index}\n" for index in range(10_000)))
+        collector.feed("x" * 100_000)
+        self.assertLessEqual(collector.stored_entry_count, 10)
+        self.assertLessEqual(collector.buffered_chars, 64)
+        self.assertLessEqual(len(collector.finish()), 5)
+
 
 if __name__ == "__main__":
     unittest.main()

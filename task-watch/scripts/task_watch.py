@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import codecs
+from collections import OrderedDict
 import json
 import os
 import queue
@@ -17,6 +19,8 @@ from pathlib import Path
 
 
 EVIDENCE = re.compile(r"(?:error|fail|warn)", re.IGNORECASE)
+CHUNK_SIZE = 4096
+QUEUE_CHUNKS = 32
 
 
 def distill_lines(lines: list[str], limit: int) -> list[dict[str, int | str]]:
@@ -52,10 +56,86 @@ def distill_lines(lines: list[str], limit: int) -> list[dict[str, int | str]]:
     return [{"line_number": line_number, "text": line} for line_number, line in selected]
 
 
-def _read_output(stream: object, output_queue: queue.Queue[str | None]) -> None:
+class BoundedEvidenceCollector:
+    """Keep numbered evidence and recent unique tail entries in bounded memory."""
+
+    def __init__(self, limit: int, max_line_chars: int = 8192) -> None:
+        self.limit = max(0, limit)
+        self.max_line_chars = max(1, max_line_chars)
+        self._evidence: list[tuple[int, str]] = []
+        self._evidence_text: set[str] = set()
+        self._tail: OrderedDict[str, tuple[int, str]] = OrderedDict()
+        self._buffer = ""
+        self._buffer_has_evidence = False
+        self._buffer_truncated = False
+        self._line_number = 0
+
+    @property
+    def stored_entry_count(self) -> int:
+        return len(self._evidence) + len(self._tail)
+
+    @property
+    def buffered_chars(self) -> int:
+        return len(self._buffer)
+
+    def _append_fragment(self, fragment: str) -> None:
+        combined = self._buffer + fragment
+        self._buffer_has_evidence = self._buffer_has_evidence or bool(EVIDENCE.search(combined))
+        if len(combined) > self.max_line_chars:
+            self._buffer = combined[-self.max_line_chars:]
+            self._buffer_truncated = True
+        else:
+            self._buffer = combined
+
+    def _complete_line(self) -> None:
+        self._line_number += 1
+        text = self._buffer.rstrip("\r")
+        if self._buffer_truncated:
+            text = "…" + text
+        if self.limit > 1 and self._buffer_has_evidence and text not in self._evidence_text:
+            if len(self._evidence) < self.limit - 1:
+                self._evidence.append((self._line_number, text))
+                self._evidence_text.add(text)
+        if self.limit > 0:
+            self._tail.pop(text, None)
+            self._tail[text] = (self._line_number, text)
+            while len(self._tail) > self.limit:
+                self._tail.popitem(last=False)
+        self._buffer = ""
+        self._buffer_has_evidence = False
+        self._buffer_truncated = False
+
+    def feed(self, text: str) -> None:
+        parts = text.split("\n")
+        for part in parts[:-1]:
+            self._append_fragment(part)
+            self._complete_line()
+        self._append_fragment(parts[-1])
+
+    def finish(self) -> list[dict[str, int | str]]:
+        if self._buffer or self._buffer_truncated:
+            self._complete_line()
+        selected = list(self._evidence)
+        seen = {text for _, text in selected}
+        for entry in reversed(self._tail.values()):
+            if entry[1] in seen:
+                continue
+            selected.append(entry)
+            seen.add(entry[1])
+            if len(selected) == self.limit:
+                break
+        selected.sort(key=lambda entry: entry[0])
+        return [{"line_number": line_number, "text": text} for line_number, text in selected]
+
+
+def _read_output(stream: object, output_queue: queue.Queue[bytes | None]) -> None:
     try:
-        for line in stream:  # type: ignore[union-attr]
-            output_queue.put(line)
+        while True:
+            reader = getattr(stream, "read1", stream.read)  # type: ignore[union-attr]
+            chunk = reader(CHUNK_SIZE)
+            if not chunk:
+                break
+            output_queue.put(chunk)
     finally:
         output_queue.put(None)
 
@@ -73,25 +153,24 @@ def run_command(
         command,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        bufsize=1,
+        text=False,
+        bufsize=0,
         shell=False,
     )
     assert process.stdout is not None
-    output_queue: queue.Queue[str | None] = queue.Queue()
+    output_queue: queue.Queue[bytes | None] = queue.Queue(maxsize=QUEUE_CHUNKS)
     reader = threading.Thread(target=_read_output, args=(process.stdout, output_queue), daemon=True)
     reader.start()
 
-    lines: list[str] = []
+    collector = BoundedEvidenceCollector(summary_lines)
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     idle_observed = False
     idle_reported = False
     last_output = start
     next_heartbeat = start + heartbeat_seconds if heartbeat_seconds > 0 else float("inf")
     reader_done = False
 
-    with log_path.open("w", encoding="utf-8") as log_file:
+    with log_path.open("wb") as log_file:
         while not reader_done:
             now = time.monotonic()
             deadlines = [now + 0.1, next_heartbeat]
@@ -101,16 +180,17 @@ def run_command(
             try:
                 item = output_queue.get(timeout=timeout)
             except queue.Empty:
-                item = ""
+                item = b""
 
             if item is None:
                 reader_done = True
             elif item:
-                sys.stdout.write(item)
-                sys.stdout.flush()
                 log_file.write(item)
                 log_file.flush()
-                lines.append(item.rstrip("\r\n"))
+                text = decoder.decode(item)
+                sys.stdout.write(text)
+                sys.stdout.flush()
+                collector.feed(text)
                 last_output = time.monotonic()
                 idle_reported = False
 
@@ -125,13 +205,18 @@ def run_command(
                 while next_heartbeat <= now:
                     next_heartbeat += heartbeat_seconds
 
+    final_text = decoder.decode(b"", final=True)
+    if final_text:
+        sys.stdout.write(final_text)
+        sys.stdout.flush()
+        collector.feed(final_text)
     exit_code = process.wait()
     reader.join(timeout=1)
     duration = time.monotonic() - start
     summary: dict[str, object] = {
         "command": command,
         "duration_seconds": round(duration, 6),
-        "evidence": distill_lines(lines, summary_lines),
+        "evidence": collector.finish(),
         "exit_code": exit_code,
         "idle_observed": idle_observed,
         "log_path": str(log_path.resolve()),
