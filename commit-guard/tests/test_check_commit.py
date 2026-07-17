@@ -79,6 +79,18 @@ class CommitGuardTests(unittest.TestCase):
         self.assertEqual(advisory.returncode, 0)
         self.assertEqual(enforce.returncode, 2)
 
+    def test_missing_message_file_returns_structured_json(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            missing = Path(directory) / "missing-message.txt"
+            advisory = self.run_guard(str(missing))
+            enforce = self.run_guard(str(missing), "--enforce")
+        for result in (advisory, enforce):
+            payload = self.payload(result)
+            self.assertTrue(any("could not read message file" in error for error in payload["errors"]))
+            self.assertNotIn("Traceback", result.stderr)
+        self.assertEqual(advisory.returncode, 0)
+        self.assertEqual(enforce.returncode, 2)
+
 
 if __name__ == "__main__":
     unittest.main()

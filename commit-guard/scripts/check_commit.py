@@ -65,11 +65,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
+    read_errors: list[str] = []
     if args.message is not None:
         message = args.message
     else:
-        message = args.message_file.read_text(encoding="utf-8")
-    errors = validate_message(message)
+        try:
+            message = args.message_file.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            message = ""
+            read_errors.append(f"could not read message file: {args.message_file}")
+    errors = read_errors or validate_message(message)
     warnings = staged_path_warnings(args.repo)
     payload = {
         "errors": errors,
