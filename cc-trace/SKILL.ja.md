@@ -39,6 +39,7 @@ license: MIT
    cp -r <dev-path>/cc-trace ~/.claude/skills/cctrace
    chmod +x ~/.claude/skills/cctrace/hooks/*.sh
    ```
+   Claudeのhook設定との互換性のため入口は`.sh`のままやけど、実装本体は隣の`.nu`ファイルへ移行している。hookを有効化する前にNushellをインストールして、`nu`を`PATH`へ追加しておくこと。
 
 2. 現在の作業ディレクトリに `.cctrace/` ディレクトリを作成する。
 
