@@ -109,7 +109,8 @@ Tests cover `compute_frame_diff`, `subsample_keyframes`, `estimate_tokens`, and 
 video-frame-reader/
 ├── scripts/
 │   ├── extract_frames.py   # Core extraction logic + CLI entry point
-│   └── find_video.sh       # Shell helper for fd-based file search
+│   ├── find_video.sh       # Compatibility entrypoint
+│   └── find_video.nu       # Nushell file search implementation
 ├── tests/
 │   └── test_extract_frames.py
 ├── docs/

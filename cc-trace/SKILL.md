@@ -38,6 +38,7 @@ Saves the "Why" behind technical decisions before `/compact` wipes the conversat
    cp -r <dev-path>/cc-context ~/.claude/skills/cctrace
    chmod +x ~/.claude/skills/cctrace/hooks/*.sh
    ```
+   The hook entrypoints remain `.sh` for Claude hook compatibility, but delegate to the adjacent `.nu` implementations. Install Nushell and ensure `nu` is on `PATH` before enabling the hooks.
 
 2. Create `.cctrace/` directory in the current working directory.
 
