@@ -1,5 +1,9 @@
 pre-commit:
   commands:
+    format-lint-nushell:
+      glob: '**/*.nu'
+      run: nufmt --config nufmt.nuon cc-trace video-frame-reader && nu-lint --config nu-lint.toml cc-trace video-frame-reader
+      stage_fixed: true
     lint-format-ts:
       glob: 'ci-monitoring/packages/src/**/*.ts'
       run: zsh -l -c "cd ci-monitoring/packages && bun run fmt && bun run lint && bun run ci"

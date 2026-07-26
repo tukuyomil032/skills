@@ -1,5 +1,7 @@
 export def read-input [] {
-  try { open /dev/stdin --raw | from json } catch { {} }
+  try {
+    open /dev/stdin --raw | from json
+  } catch { {} }
 }
 
 export def value [input: record, name: string] {
