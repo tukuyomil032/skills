@@ -72,10 +72,15 @@ Two host differences affect almost every command:
    `.nu` implementations. Install Nushell and make sure `nu` is on `PATH` before enabling the
    hooks.
 
-2. **Codex only — enable the hooks feature.** Codex ships with hooks disabled, so registering
-   them does nothing until this is set.
-   - Read `~/.codex/config.toml` and check for `hooks = true` under a `[features]` table.
-   - If absent, back the file up to `~/.codex/config.toml.cctrace-bak`, then compute the
+2. **Codex only — confirm the hooks feature is on.** Ask Codex itself rather than reading
+   config files, because the feature has a built-in default that no config file records:
+   ```bash
+   codex features list | rg '^hooks'
+   ```
+   - Shows `true` (the default on codex-cli 0.145.0 and later, where `hooks` is `stable`) →
+     nothing to do. **Do not edit `config.toml`.**
+   - Shows `false`, or the `hooks` key is absent on an older build → the user has to opt in.
+     Back `~/.codex/config.toml` up to `~/.codex/config.toml.cctrace-bak`, then compute the
      merged content:
      - `[features]` exists with a `hooks = ...` line → replace that line's value with `true`.
        Match only `^\s*hooks\s*=\s*(true|false)\s*$`; never touch a `[features.hooks]`
@@ -83,10 +88,11 @@ Two host differences affect almost every command:
      - `[features]` exists without a `hooks` key → insert `hooks = true` right after the
        header.
      - No `[features]` table → append `[features]\nhooks = true` at end of file.
-   - Show the user a unified diff of old vs new, ask in plain text whether to apply it, and
-     **wait for an explicit yes**. If the file does not parse the way any of the three cases
-     expect, do not edit it — print the two lines to add and let the user do it by hand. A
-     corrupted `config.toml` breaks Codex entirely.
+
+     Show the user a unified diff of old vs new, ask in plain text whether to apply it, and
+     **wait for an explicit yes**. If the file does not match any of the three cases, do not
+     edit it — print the two lines to add and let the user do it by hand. A corrupted
+     `config.toml` breaks Codex entirely.
 
 3. Create the `.cctrace/` directory in the current working directory.
 
@@ -203,9 +209,10 @@ Two host differences affect almost every command:
    If it is missing, fall back to searching by hand:
    - **Claude Code:** the most recent `.jsonl` under `~/.claude/projects/` matching the CWD.
    - **Codex:** the most recent `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` whose first
-     line (`session_meta`) has a `payload.cwd` equal to the CWD. `~/.codex/session_index.jsonl`
-     may let you narrow the search before opening files; scanning the newest rollout files is
-     the reliable fallback.
+     line (`session_meta`) has a `payload.cwd` equal to the CWD. The working directory is
+     recorded nowhere else — not in the filename, and not in `~/.codex/session_index.jsonl`,
+     which only carries `id` / `thread_name` / `updated_at` — so walking the newest rollout
+     files and reading line 1 of each is the only way.
 
 3. Get `model` and `detail_level` from `.cctrace/config.json`. A null/absent `model` means
    "use the host default".
@@ -363,7 +370,7 @@ Two host differences affect almost every command:
 | Invocation | `/cctrace:run` | `$cctrace` then "run" |
 | Skill dir | `~/.claude/skills/cctrace/` | `~/.codex/skills/cctrace/` |
 | Hook registry | `settings.json` → `"hooks"` | `~/.codex/hooks.json` |
-| Hooks enabled by default | yes | **no** — needs `[features] hooks = true` + `/hooks` trust |
+| Hooks enabled by default | yes | yes since 0.145.0 (`hooks` is a stable feature), but each hook still needs `/hooks` trust |
 | Summarizer | `claude -p --model M` (stdout) | `codex exec -s read-only -o <file> -` (file) |
 | Transcript | `~/.claude/projects/**/*.jsonl` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` |
 | Archive suffix | `-claude.md` | `-codex.md` |

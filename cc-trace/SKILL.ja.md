@@ -73,17 +73,23 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
    移行している。hook を有効化する前に Nushell をインストールして、`nu` を `PATH` へ
    追加しておくこと。
 
-2. **Codex のみ — hooks 機能を有効化する。** Codex は既定で hooks が無効なので、
-   これを設定せんとフックを登録しても何も起きん。
-   - `~/.codex/config.toml` を読み、`[features]` テーブルの下に `hooks = true` があるか確認する。
-   - 無ければ `~/.codex/config.toml.cctrace-bak` にバックアップを取ってから、マージ後の
-     内容を組み立てる:
+2. **Codex のみ — hooks 機能が有効か確認する。** 設定ファイルを読むのではなく Codex 自身に
+   尋ねること。この機能には設定ファイルのどこにも書かれていない組み込みの既定値があるため。
+   ```bash
+   codex features list | rg '^hooks'
+   ```
+   - `true` と出た（codex-cli 0.145.0 以降の既定。`hooks` は stable 扱い）→ 何もせんでよい。
+     **`config.toml` を編集しないこと。**
+   - `false` と出た、あるいは古いビルドで `hooks` キー自体が無い → ユーザーが明示的に
+     有効化する必要がある。`~/.codex/config.toml.cctrace-bak` にバックアップを取ってから、
+     マージ後の内容を組み立てる:
      - `[features]` があり `hooks = ...` 行もある → その行の値を `true` に置換する。
        対象は `^\s*hooks\s*=\s*(true|false)\s*$` のみに限定し、`[features.hooks]`
        サブテーブルには絶対に触れない。
      - `[features]` はあるが `hooks` キーが無い → ヘッダ直後に `hooks = true` を挿入する。
      - `[features]` テーブルが無い → ファイル末尾に `[features]\nhooks = true` を追記する。
-   - 旧内容と新内容の unified diff をユーザーに提示し、適用してよいか平文で尋ね、
+
+     旧内容と新内容の unified diff をユーザーに提示し、適用してよいか平文で尋ね、
      **明示的な yes を待ってから**書き込む。上記3パターンのどれにも当てはまらん形の
      ファイルやった場合は、自動編集を諦めて追記すべき2行を表示し、ユーザーに手動で
      やってもらう。`config.toml` が壊れると Codex 自体が起動せんようになる。
@@ -204,8 +210,9 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
    - **Claude Code:** 現在の CWD に対応する `~/.claude/projects/` 内の最新 `.jsonl`。
    - **Codex:** `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` のうち、1行目
      （`session_meta`）の `payload.cwd` が現在の CWD と一致する最新のもの。
-     `~/.codex/session_index.jsonl` で候補を絞れる可能性があるが、新しい rollout ファイルを
-     順に開いて確認するのが確実なフォールバック。
+     作業ディレクトリはそれ以外のどこにも記録されていない — ファイル名にも無いし、
+     `~/.codex/session_index.jsonl` も `id` / `thread_name` / `updated_at` しか持たない。
+     新しい rollout ファイルを順に開いて1行目を読むのが唯一の方法。
 
 3. `.cctrace/config.json` から `model` と `detail_level` を取得する。`model` が null または
    未設定なら「ホストの既定に従う」という意味。
@@ -360,7 +367,7 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
 | 起動方法 | `/cctrace:run` | `$cctrace` のあと "run" |
 | スキル設置先 | `~/.claude/skills/cctrace/` | `~/.codex/skills/cctrace/` |
 | hook 登録先 | `settings.json` の `"hooks"` | `~/.codex/hooks.json` |
-| hooks が既定で有効か | 有効 | **無効** — `[features] hooks = true` と `/hooks` での trust が要る |
+| hooks が既定で有効か | 有効 | 0.145.0 以降は有効（`hooks` は stable）。ただし各フックに `/hooks` での trust は要る |
 | 要約 CLI | `claude -p --model M`（stdout） | `codex exec -s read-only -o <file> -`（ファイル） |
 | transcript | `~/.claude/projects/**/*.jsonl` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` |
 | アーカイブ名 | `-claude.md` | `-codex.md` |
@@ -386,4 +393,4 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
 - hooks はホストのグローバル設定（`~/.claude/settings.json` または `~/.codex/hooks.json`）に
   登録され、全プロジェクトで機能します
 - `.cctrace/` ディレクトリが存在するプロジェクトのみ capture されます
-- Codex では追加で `[features] hooks = true` と `/hooks` での承認が必要です
+- Codex では追加で `/hooks` での承認が必要です（hooks 機能自体は 0.145.0 以降は既定で有効）
