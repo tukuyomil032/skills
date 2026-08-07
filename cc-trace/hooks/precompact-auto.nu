@@ -2,7 +2,7 @@ use hook-utils.nu [
   read-input
   value
   skill-dir
-  default-model
+  config-model
   archive-suffix
   summarize
 ]
@@ -26,7 +26,7 @@ def main [--host: string = 'claude'] {
     try { open $config_file } catch { {} }
   } else { {} }
 
-  let model = $config | get -o model | default (default-model $host)
+  let model = (config-model $config $host)
 
   let detail = $config | get -o detail_level | default 'full'
 

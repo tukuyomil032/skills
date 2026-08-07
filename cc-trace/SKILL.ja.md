@@ -100,12 +100,15 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
    ```json
    {
      "model": null,
+     "codex_model": null,
      "detail_level": "full",
      "proactive_threshold": null
    }
    ```
-   `model: null` は各ホストの既定モデルに従うという意味。Claude Code なら
-   `claude-sonnet-4-6`、Codex なら Codex 側の設定値。固定したいときだけ明示する。
+   このファイルは両ホストで共有するが、モデル名だけは共有できひん。Claude のモデル名を
+   `codex exec -m` に渡すと失敗し、要約が**無言で生成されなくなる**。そのため `model` は
+   Claude Code だけが、`codex_model` は Codex だけが読む。どちらも `null` なら
+   そのホストの既定に従う（Claude Code は `claude-sonnet-4-6`、Codex は Codex 側の設定値）。
 
 5. `.gitignore` への追記を確認する（Claude Code は AskUserQuestion、Codex は平文）:
    - 選択肢: [追記する, スキップする]
@@ -182,7 +185,13 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
 
 8. **Codex のみ:** Codex で `/hooks` を実行して cctrace のエントリを承認するよう
    ユーザーに伝える。Codex は非管理フックに明示的な trust を要求し、その承認はここからは
-   与えられない。承認されるまでフックは無効のまま。
+   与えられない。**承認されるまでフックは無言でスキップされる** — 警告もエラーもログも
+   出ず、cctrace がただ動かないだけになる。承認後の確認方法:
+   ```bash
+   printf 'Reply with exactly: PING' | codex exec - --skip-git-repo-check -s read-only 2>&1 \
+     | rg 'hook:'
+   ```
+   `hook:` の行が出なければ、まだ trust されていない。
 
 9. 完了サマリーを表示する: 作成されたもの、hooks が登録された場所、残っている手動作業。
 

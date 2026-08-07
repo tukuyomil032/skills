@@ -191,7 +191,7 @@ TRANSCRIPT="$SKILL_DIR/tests/fixtures/codex_rollout.jsonl"
 run_hook precompact-auto.nu codex "{\"cwd\":\"$NOOPT\",\"transcript_path\":\"$TRANSCRIPT\"}"
 assert_eq "skips a project that never opted in" 0 "$RC"
 
-printf '{"model":"gpt-5.5-codex","detail_level":"full"}' >"$PROJ/.cctrace/config.json"
+printf '{"codex_model":"gpt-5.5-codex","detail_level":"full"}' >"$PROJ/.cctrace/config.json"
 rm -f "$PROJ"/.cctrace/*-codex.md
 run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
 assert_eq "exits 0" 0 "$RC"
@@ -211,22 +211,29 @@ assert_file_exists "writes a host-suffixed archive" "$ARCHIVE"
 assert_eq "archive holds the generated body" "CODEX SNAPSHOT BODY" "$(cat "$ARCHIVE" 2>/dev/null)"
 assert_eq "latest-summary.md mirrors the archive" "CODEX SNAPSHOT BODY" "$(cat "$PROJ/.cctrace/latest-summary.md")"
 
-# the config.json cctrace:init writes has an explicit null model, meaning
-# "whatever this host defaults to"
-printf '{"model":null,"detail_level":"full","proactive_threshold":null}' >"$PROJ/.cctrace/config.json"
+# config.json is shared, so each host reads its own model key. A pre-Codex
+# config carries only `model`, holding a Claude model name that codex exec
+# would reject - Codex must not pick it up.
+printf '{"model":"claude-sonnet-4-6","detail_level":"full"}' >"$PROJ/.cctrace/config.json"
 run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
-assert_not_contains "a null model omits -m so Codex picks its own" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
+assert_not_contains "codex ignores the legacy claude-only model key" "$(cat "$CCTRACE_STUB_ARGV")" "claude-sonnet-4-6"
+assert_not_contains "and passes no -m at all" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
 
-printf '{"detail_level":"full"}' >"$PROJ/.cctrace/config.json" # key absent entirely
+printf '{"model":"claude-sonnet-4-6","codex_model":"gpt-5.5-codex"}' >"$PROJ/.cctrace/config.json"
 run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
-assert_not_contains "an absent model does too" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
+assert_contains "codex uses codex_model when set" "$(cat "$CCTRACE_STUB_ARGV")" "-m gpt-5.5-codex"
+
+printf '{"codex_model":null,"detail_level":"full"}' >"$PROJ/.cctrace/config.json"
+run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
+assert_not_contains "a null codex_model omits -m so Codex picks its own" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
 
 rm -f "$PROJ"/.cctrace/*-claude.md
-printf '{"model":null,"detail_level":"full"}' >"$PROJ/.cctrace/config.json"
+printf '{"model":null,"codex_model":"gpt-5.5-codex"}' >"$PROJ/.cctrace/config.json"
 run_hook precompact-auto.nu claude "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
 ARGV="$(cat "$CCTRACE_STUB_ARGV")"
 assert_contains "claude path still uses print mode" "$ARGV" "-p --model"
 assert_contains "a null model falls back to the Claude default" "$ARGV" "claude-sonnet-4-6"
+assert_not_contains "claude ignores codex_model" "$ARGV" "gpt-5.5-codex"
 ARCHIVE="$(find "$PROJ/.cctrace" -name '*-claude.md' | head -1)"
 assert_file_exists "writes a claude-suffixed archive" "$ARCHIVE"
 

@@ -32,10 +32,19 @@ export def skill-dir [project: string, host: string] {
   $candidates | where {|path| $path | path exists} | first | default ''
 }
 
-# An empty model means "let the host CLI pick". Codex has no stable default
-# model name to hardcode, so config.json decides or Codex uses its own.
-export def default-model [host: string] {
-  if $host == 'codex' { '' } else { 'claude-sonnet-4-6' }
+# .cctrace/config.json is shared between the two hosts, but a model name is not:
+# passing Claude's model to `codex exec -m` fails, and the summary silently never
+# gets written. So each host reads its own key. `model` stays Claude's, which
+# keeps every config.json written before Codex support was added working.
+#
+# An empty result means "let the host CLI pick" — Codex has no stable default
+# model name worth hardcoding.
+export def config-model [config: record, host: string] {
+  if $host == 'codex' {
+    $config | get -o codex_model | default ''
+  } else {
+    $config | get -o model | default 'claude-sonnet-4-6'
+  }
 }
 
 # Archives carry the host that wrote them, because .cctrace/ is shared between

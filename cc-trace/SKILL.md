@@ -100,12 +100,15 @@ Two host differences affect almost every command:
    ```json
    {
      "model": null,
+     "codex_model": null,
      "detail_level": "full",
      "proactive_threshold": null
    }
    ```
-   `model: null` means each host uses its own default — `claude-sonnet-4-6` on Claude Code,
-   whatever Codex is configured with on Codex. Set it explicitly to pin a model.
+   The file is shared between hosts but a model name is not: handing Claude's model to
+   `codex exec -m` fails and the summary silently never gets written. So `model` is read only
+   by Claude Code and `codex_model` only by Codex. `null` on either means "use that host's own
+   default" — `claude-sonnet-4-6` for Claude Code, whatever Codex is configured with for Codex.
 
 5. Confirm the `.gitignore` update (AskUserQuestion on Claude Code, plain text on Codex):
    - Options: [追記する, スキップする]
@@ -180,8 +183,15 @@ Two host differences affect almost every command:
    and would otherwise be spilled to a temp file the model only sees a preview of.
 
 8. **Codex only:** tell the user to run `/hooks` in Codex and approve the cctrace entries.
-   Codex requires explicit trust for non-managed command hooks, and that approval cannot be
-   given from here — until it is, the hooks stay inert.
+   Codex requires explicit trust for non-managed command hooks and that approval cannot be
+   given from here. **Until it is granted the hooks are skipped silently** — no warning, no
+   error, nothing in the log; cctrace simply never runs. To confirm afterwards, run a throwaway
+   `codex exec` and look for `hook: SessionStart` in its output:
+   ```bash
+   printf 'Reply with exactly: PING' | codex exec - --skip-git-repo-check -s read-only 2>&1 \
+     | rg 'hook:'
+   ```
+   No `hook:` lines means the entries are still untrusted.
 
 9. Show a completion summary: what was created, where hooks were registered, and any manual
    step still outstanding.
