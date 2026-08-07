@@ -44,6 +44,24 @@ export def archive-suffix [host: string] {
   if $host == 'codex' { '-codex' } else { '-claude' }
 }
 
+# Refuse to let a compaction proceed.
+#
+# The two hosts disagree here. Claude Code blocks when the hook exits 2 with a
+# message on stderr. Codex ignores that — verified against codex-cli 0.145.0,
+# where an exit-2 PreCompact hook is merely logged as "Failed", the stderr text
+# never surfaces, and compaction happens anyway. Codex honours a
+# {"continue": false} document on stdout instead, which it reports as "Stopped".
+export def block [message: string, host: string] {
+  if $host == 'codex' {
+    # printed, not returned: `exit` would discard a pipeline value
+    {continue: false, stopReason: $message, systemMessage: $message} | to json --raw | print
+
+    exit 0
+  } else {
+    exit 2
+  }
+}
+
 export def run-hint [host: string] {
   if $host == 'codex' { '$cctrace と入力し、続けて run を指示' } else { '/cctrace:run' }
 }

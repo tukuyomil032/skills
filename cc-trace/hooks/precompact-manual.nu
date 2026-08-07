@@ -1,4 +1,4 @@
-use hook-utils.nu [read-input value run-hint reset-hint]
+use hook-utils.nu [read-input value run-hint reset-hint block]
 
 def main [--host: string = 'claude'] {
   let input = (read-input)
@@ -28,7 +28,7 @@ def main [--host: string = 'claude'] {
 
     print -e '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
 
-    exit 2
+    block $'cctrace: Context Snapshot が未生成です。((run-hint $host)) を実行してください。' $host
   }
 
   if not ($last | path exists) { exit 0 }
@@ -71,5 +71,5 @@ def main [--host: string = 'claude'] {
 
   print -e '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
 
-  exit 2
+  block $'cctrace: Snapshot が古い状態です。((run-hint $host)) を実行してください。' $host
 }

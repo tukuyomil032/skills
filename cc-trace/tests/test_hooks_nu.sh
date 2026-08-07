@@ -142,13 +142,19 @@ echo "precompact-manual"
 run_hook precompact-manual.nu codex "{\"cwd\":\"$NOOPT\",\"trigger\":\"manual\"}"
 assert_eq "allows compaction in a project that never opted in" 0 "$RC"
 
-run_hook precompact-manual.nu codex "{\"cwd\":\"$BARE\",\"trigger\":\"manual\"}"
-assert_eq "blocks when no snapshot exists" 2 "$RC"
-assert_contains "tells a Codex user how to run it" "$ERR" '$cctrace'
-
+# Claude Code blocks on exit 2 with a message on stderr. Codex ignores exit 2
+# on PreCompact entirely (verified against codex-cli 0.145.0) and needs
+# {"continue": false} on stdout instead — so the two hosts differ here.
 run_hook precompact-manual.nu claude "{\"cwd\":\"$BARE\",\"trigger\":\"manual\"}"
-assert_eq "blocks for Claude Code too" 2 "$RC"
+assert_eq "claude blocks a missing snapshot with exit 2" 2 "$RC"
+assert_eq "claude puts nothing on stdout" "" "$OUT"
 assert_contains "tells a Claude Code user how to run it" "$ERR" '/cctrace:run'
+
+run_hook precompact-manual.nu codex "{\"cwd\":\"$BARE\",\"trigger\":\"manual\"}"
+assert_eq "codex blocks with exit 0" 0 "$RC"
+assert_eq "codex sets continue=false" "False" "$(json_get "$OUT" continue)"
+assert_contains "codex explains why in stopReason" "$(json_get "$OUT" stopReason)" "未生成"
+assert_contains "tells a Codex user how to run it" "$(json_get "$OUT" stopReason)" '$cctrace'
 
 run_hook precompact-manual.nu claude "{\"cwd\":\"$PROJ\"}"
 assert_eq "allows the first compaction of a project" 0 "$RC"
@@ -156,8 +162,13 @@ assert_eq "allows the first compaction of a project" 0 "$RC"
 sleep 1
 touch "$PROJ/.cctrace/.last-compact-at" # now newer than the snapshot
 run_hook precompact-manual.nu claude "{\"cwd\":\"$PROJ\"}"
-assert_eq "blocks on a stale snapshot" 2 "$RC"
+assert_eq "claude blocks a stale snapshot with exit 2" 2 "$RC"
 assert_contains "explains staleness" "$ERR" "stale"
+
+run_hook precompact-manual.nu codex "{\"cwd\":\"$PROJ\"}"
+assert_eq "codex blocks a stale snapshot with exit 0" 0 "$RC"
+assert_eq "codex sets continue=false" "False" "$(json_get "$OUT" continue)"
+assert_contains "explains staleness in stopReason" "$(json_get "$OUT" stopReason)" "古い"
 
 sleep 1
 touch "$PROJ/.cctrace/latest-summary.md" # snapshot regenerated
