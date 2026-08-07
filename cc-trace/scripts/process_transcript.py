@@ -16,10 +16,12 @@ import sys
 
 from cctrace_core.decisions import extract_key_segments
 from cctrace_core.parsers import claude as claude_parser
+from cctrace_core.parsers import codex as codex_parser
 from cctrace_core.prompt import build_prompt, get_git_summary
 
 PARSERS = {
     "claude": claude_parser,
+    "codex": codex_parser,
 }
 
 

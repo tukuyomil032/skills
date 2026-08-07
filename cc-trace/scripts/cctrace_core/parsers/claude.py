@@ -1,26 +1,12 @@
 """Claude Code transcript parser (``~/.claude/projects/<slug>/<uuid>.jsonl``)."""
 
-import json
-
 from ._bash_patterns import find_written_paths
+from ._jsonl import read_jsonl
 
 
 def read_transcript(path: str) -> list[dict]:
     """Read and parse transcript.jsonl (JSON Lines format)."""
-    entries = []
-    try:
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                try:
-                    entries.append(json.loads(line))
-                except json.JSONDecodeError:
-                    continue
-    except FileNotFoundError:
-        return []
-    return entries
+    return read_jsonl(path)
 
 
 def extract_messages(entries: list[dict]) -> list[dict]:
