@@ -10,8 +10,14 @@ pre-commit:
       stage_fixed: true
     lint-format-python-cc-trace:
       glob: 'cc-trace/**/*.py'
-      run: zsh -l -c "ruff format cc-trace/scripts && ruff check --fix cc-trace/scripts"
+      run: zsh -l -c "ruff format cc-trace/scripts cc-trace/tests && ruff check --fix cc-trace/scripts cc-trace/tests"
       stage_fixed: true
+    test-python-cc-trace:
+      glob: 'cc-trace/**/*.py'
+      run: zsh -l -c "cd cc-trace && uv run --with pytest python -m pytest tests/ -q"
+    test-hooks-cc-trace:
+      glob: 'cc-trace/hooks/**/*.nu'
+      run: zsh -l -c "bash cc-trace/tests/test_hooks_nu.sh"
     lint-format-python-video-frame-reader:
       glob: 'video-frame-reader/**/*.py'
       run: zsh -l -c "ruff format video-frame-reader/scripts video-frame-reader/tests && ruff check --fix video-frame-reader/scripts video-frame-reader/tests"

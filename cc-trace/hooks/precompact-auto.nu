@@ -1,6 +1,13 @@
-use hook-utils.nu [read-input value]
+use hook-utils.nu [
+  read-input
+  value
+  skill-dir
+  config-model
+  archive-suffix
+  summarize
+]
 
-def main [] {
+def main [--host: string = 'claude'] {
   let input = (read-input)
 
   let cwd_value = (value $input cwd)
@@ -19,35 +26,29 @@ def main [] {
     try { open $config_file } catch { {} }
   } else { {} }
 
-  let model = $config | get -o model | default 'claude-sonnet-4-6'
+  let model = (config-model $config $host)
 
   let detail = $config | get -o detail_level | default 'full'
 
-  let skill_dir = (
-    $env.CCTRACE_SKILL_DIR?
-    | default (
-      [$'($project)/.claude/skills/cctrace', $'($env.HOME)/.claude/skills/cctrace']
-      | where {|path| $path | path exists}
-      | first
-      | default ''
-    )
-  )
+  let skill_dir = (skill-dir $project $host)
+
+  if ($skill_dir | is-empty) { exit 0 }
 
   let process_script = $skill_dir | path join 'scripts/process_transcript.py'
 
   if not ($process_script | path exists) { exit 0 }
 
-  let prompt = do { ^python3 $process_script $transcript $project $detail } | complete
+  let prompt = do { ^python3 $process_script --host $host $transcript $project $detail } | complete
 
   if $prompt.exit_code != 0 or ($prompt.stdout | str trim | is-empty) { exit 0 }
 
   let timestamp = (^date '+%Y-%m-%d-%H%M%S' | str trim)
 
-  let archive = $dir | path join $'($timestamp).md'
+  let archive = $dir | path join $'($timestamp)(archive-suffix $host).md'
 
   let latest = $dir | path join 'latest-summary.md'
 
-  let generated = $prompt.stdout | ^claude -p --model $model --max-tokens 2048 | complete
+  let generated = (summarize $prompt.stdout $model $host $project)
 
   if $generated.exit_code == 0 and not ($generated.stdout | str trim | is-empty) {
     $generated.stdout | save -f $archive

@@ -1,6 +1,8 @@
 use hook-utils.nu [read-input value]
 
-def main [] {
+# --host is accepted for a uniform registration string across hosts; both
+# Claude Code and Codex supply transcript_path on this event.
+def main [--host: string = 'claude'] {
   let input = (read-input)
 
   let transcript = (value $input transcript_path)
