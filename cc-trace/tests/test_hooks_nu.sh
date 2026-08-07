@@ -200,13 +200,22 @@ assert_file_exists "writes a host-suffixed archive" "$ARCHIVE"
 assert_eq "archive holds the generated body" "CODEX SNAPSHOT BODY" "$(cat "$ARCHIVE" 2>/dev/null)"
 assert_eq "latest-summary.md mirrors the archive" "CODEX SNAPSHOT BODY" "$(cat "$PROJ/.cctrace/latest-summary.md")"
 
-printf '{"detail_level":"full"}' >"$PROJ/.cctrace/config.json" # no model configured
+# the config.json cctrace:init writes has an explicit null model, meaning
+# "whatever this host defaults to"
+printf '{"model":null,"detail_level":"full","proactive_threshold":null}' >"$PROJ/.cctrace/config.json"
 run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
-assert_not_contains "omits -m so Codex picks its own model" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
+assert_not_contains "a null model omits -m so Codex picks its own" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
+
+printf '{"detail_level":"full"}' >"$PROJ/.cctrace/config.json" # key absent entirely
+run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
+assert_not_contains "an absent model does too" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
 
 rm -f "$PROJ"/.cctrace/*-claude.md
+printf '{"model":null,"detail_level":"full"}' >"$PROJ/.cctrace/config.json"
 run_hook precompact-auto.nu claude "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
-assert_contains "claude path still uses print mode" "$(cat "$CCTRACE_STUB_ARGV")" "-p --model"
+ARGV="$(cat "$CCTRACE_STUB_ARGV")"
+assert_contains "claude path still uses print mode" "$ARGV" "-p --model"
+assert_contains "a null model falls back to the Claude default" "$ARGV" "claude-sonnet-4-6"
 ARCHIVE="$(find "$PROJ/.cctrace" -name '*-claude.md' | head -1)"
 assert_file_exists "writes a claude-suffixed archive" "$ARCHIVE"
 
