@@ -1,3 +1,22 @@
+[project]
+name = "cctrace"
+version = "0.2.0"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["scripts"]
+include = ["cctrace_core*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["scripts"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
@@ -15,6 +34,9 @@ select = [
 ignore = [
     "E501", # line too long (handled by formatter)
 ]
+
+[tool.ruff.lint.isort]
+known-first-party = ["cctrace_core"]
 
 [tool.ruff.format]
 # black-compatible settings
