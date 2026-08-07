@@ -62,7 +62,10 @@ export def summarize [
   project: string
 ] {
   if $host == 'codex' {
-    let tmp = (^mktemp -t cctrace-summary | str trim)
+    # Nushell's builtin mktemp is uutils-backed and behaves the same everywhere.
+    # The external one does not: BSD accepts a bare `-t <prefix>`, GNU rejects a
+    # template with no X's, which would leave the summary silently empty.
+    let tmp = (mktemp --tmpdir 'cctrace-summary.XXXXXX')
 
     let model_args = if ($model | is-empty) { [] } else { ['-m' $model] }
 
