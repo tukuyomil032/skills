@@ -111,10 +111,19 @@ def extract_key_segments(messages: list[dict], max_chars: int = 6000) -> str:
             trimmed = content[:800] if len(content) > 800 else content
             prefix = "User" if role in ("user", "human") else "Assistant"
             segment = f"[{prefix}]: {trimmed}"
+
+            # Compute remaining budget and truncate if needed
+            remaining = max_chars - total
+            if remaining <= 0:
+                break
+
+            if len(segment) > remaining:
+                segment = segment[:remaining]
+
             segments.append(segment)
             total += len(segment)
 
-        if total > max_chars:
+        if total >= max_chars:
             break
 
     return "\n\n".join(segments)

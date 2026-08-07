@@ -11,7 +11,7 @@ BASH_FILE_PATTERNS = [
         r">\s*([^\s|&;]+\.(py|ts|tsx|js|jsx|rs|swift|go|java|kt|md|json|yml|yaml|sh|css|html))"
     ),
     re.compile(r"touch\s+([^\s]+)"),
-    re.compile(r"tee\s+([^\s]+)"),
+    re.compile(r"tee\s+(?:-\w+\s+)*([^\s]+)"),
 ]
 
 

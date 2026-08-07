@@ -67,6 +67,8 @@ Two host differences affect almost every command:
    ```bash
    cp -r <dev-path>/cc-trace ~/.claude/skills/cctrace   # or ~/.codex/skills/cctrace
    chmod +x ~/.claude/skills/cctrace/hooks/*.sh
+   # For Codex, also run:
+   # chmod +x ~/.codex/skills/cctrace/hooks/*.sh
    ```
    The hook entrypoints stay `.sh` for hook-config compatibility but delegate to the adjacent
    `.nu` implementations. Install Nushell and make sure `nu` is on `PATH` before enabling the

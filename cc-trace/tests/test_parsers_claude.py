@@ -64,3 +64,9 @@ def test_extract_file_changes_ignores_non_tool_use_messages():
 def test_extract_file_changes_tolerates_non_dict_input():
     messages = [{"role": "tool_use", "name": "Write", "input": "not-a-dict"}]
     assert claude.extract_file_changes(messages) == []
+
+
+def test_bash_tee_with_append_flag_captures_path_not_flag():
+    """Regression: tee -a should capture the output path, not the -a flag."""
+    messages = [{"role": "tool_use", "name": "Bash", "input": {"command": "echo hi | tee -a notes.md"}}]
+    assert claude.extract_file_changes(messages) == ["notes.md"]

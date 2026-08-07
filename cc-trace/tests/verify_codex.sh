@@ -53,7 +53,7 @@ else
   STAGE0_OK=0
 fi
 
-for tool in nu python3 jq; do
+for tool in nu python3 jq rg fd; do
   if command -v "$tool" >/dev/null 2>&1; then
     pass "$tool on PATH"
   else
@@ -225,11 +225,15 @@ else
   note "$TRANSCRIPT"
   # Codex reports a fully resolved path; on macOS $TMPDIR lives under /var,
   # which is a symlink to /private/var. Compare resolved forms, not strings.
-  REAL_SESSIONS="$(cd "$CODEX_HOME/sessions" && pwd -P)"
-  case "$(cd "$(dirname "$TRANSCRIPT")" && pwd -P)" in
-  "$REAL_SESSIONS"/*) pass "transcript_path is a rollout under \$CODEX_HOME/sessions/" ;;
-  *) fail "transcript_path is a rollout under \$CODEX_HOME/sessions/" "$TRANSCRIPT" ;;
-  esac
+  if [ ! -d "$CODEX_HOME/sessions" ]; then
+    fail "transcript_path is a rollout under \$CODEX_HOME/sessions/" "$CODEX_HOME/sessions does not exist"
+  else
+    REAL_SESSIONS="$(cd "$CODEX_HOME/sessions" && pwd -P)"
+    case "$(cd "$(dirname "$TRANSCRIPT")" && pwd -P)" in
+    "$REAL_SESSIONS"/*) pass "transcript_path is a rollout under \$CODEX_HOME/sessions/" ;;
+    *) fail "transcript_path is a rollout under \$CODEX_HOME/sessions/" "$TRANSCRIPT" ;;
+    esac
+  fi
 
   FIRST_TYPE="$(head -1 "$TRANSCRIPT" | jq -r '.type // "«none»"')"
   FIRST_CWD="$(head -1 "$TRANSCRIPT" | jq -r '.payload.cwd // "«none»"')"

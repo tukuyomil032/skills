@@ -182,3 +182,21 @@ def test_function_call_arguments_are_json_decoded_from_a_string():
     messages = codex.extract_messages([entry])
     assert messages[0]["input"]["cmd"] == "touch decoded.txt"
     assert codex.extract_file_changes(messages) == ["decoded.txt"]
+
+
+def test_exec_command_tee_with_append_flag_captures_path_not_flag():
+    """Regression: tee -a should capture the output path, not the -a flag."""
+    messages = [tool_use("exec_command", cmd="echo hi | tee -a notes.md")]
+    assert codex.extract_file_changes(messages) == ["notes.md"]
+
+
+def test_patch_apply_end_with_empty_call_id_uses_fallback_path():
+    """Regression: multiple patches with empty call_id should not overwrite applied['']."""
+    messages = [
+        tool_use("apply_patch", patch="*** Add File: first.py\n", call_id=""),
+        tool_use("patch_apply_end", changes={"first_actual.py": {"type": "add"}}, call_id="", success=True),
+        tool_use("apply_patch", patch="*** Add File: second.py\n", call_id=""),
+        tool_use("patch_apply_end", changes={"second_actual.py": {"type": "add"}}, call_id="", success=True),
+    ]
+    # Both files should be reported via fallback path (from patch text), not via applied[""]
+    assert codex.extract_file_changes(messages) == ["first.py", "second.py"]

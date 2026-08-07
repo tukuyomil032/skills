@@ -68,6 +68,8 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
    ```bash
    cp -r <dev-path>/cc-trace ~/.claude/skills/cctrace   # Codex なら ~/.codex/skills/cctrace
    chmod +x ~/.claude/skills/cctrace/hooks/*.sh
+   # Codex の場合は以下も実行:
+   # chmod +x ~/.codex/skills/cctrace/hooks/*.sh
    ```
    hook 設定との互換性のため入口は `.sh` のままやけど、実装本体は隣の `.nu` ファイルへ
    移行している。hook を有効化する前に Nushell をインストールして、`nu` を `PATH` へ

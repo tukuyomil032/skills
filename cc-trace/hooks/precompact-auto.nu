@@ -32,6 +32,8 @@ def main [--host: string = 'claude'] {
 
   let skill_dir = (skill-dir $project $host)
 
+  if ($skill_dir | is-empty) { exit 0 }
+
   let process_script = $skill_dir | path join 'scripts/process_transcript.py'
 
   if not ($process_script | path exists) { exit 0 }

@@ -174,6 +174,9 @@ def extract_file_changes(messages: list[dict]) -> list[str]:
         if msg.get("role") == "tool_use" and msg.get("name") == "patch_apply_end":
             inp = msg.get("input", {})
             call_id = inp.get("call_id", "")
+            # Skip events with empty call_id to avoid overwriting applied[""]
+            if not call_id:
+                continue
             paths = list(inp.get("changes", {})) if inp.get("success", True) else []
             applied[call_id] = paths
 

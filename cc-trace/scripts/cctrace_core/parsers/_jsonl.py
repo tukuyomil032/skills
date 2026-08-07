@@ -21,6 +21,6 @@ def read_jsonl(path: str) -> list[dict]:
                     entries.append(json.loads(line))
                 except json.JSONDecodeError:
                     continue
-    except (FileNotFoundError, IsADirectoryError, PermissionError):
+    except (FileNotFoundError, IsADirectoryError, PermissionError, OSError, UnicodeDecodeError):
         return []
     return entries
