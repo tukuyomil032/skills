@@ -372,6 +372,8 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
 | transcript | `~/.claude/projects/**/*.jsonl` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` |
 | アーカイブ名 | `-claude.md` | `-codex.md` |
 | 確認方法 | AskUserQuestion | 平文で質問し返事を待つ |
+| compact の阻止 | フックが exit 2、メッセージは stderr | フックが `{"continue": false}` を出力（Codex は exit 2 を無視する） |
+| compact の発火 | 主に手動の `/compact` | 主にトークン上限による自動。直後に `SessionStart` が `source: compact` で再発火する |
 
 ---
 

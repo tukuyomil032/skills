@@ -375,6 +375,8 @@ Two host differences affect almost every command:
 | Transcript | `~/.claude/projects/**/*.jsonl` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` |
 | Archive suffix | `-claude.md` | `-codex.md` |
 | Confirmations | AskUserQuestion | plain-text question, wait for the reply |
+| Blocking a compaction | hook exits 2, message on stderr | hook prints `{"continue": false}` — Codex ignores exit 2 here |
+| Compaction trigger | mostly manual `/compact` | mostly automatic on a token ceiling; `SessionStart` then re-fires with `source: compact` |
 
 ---
 
