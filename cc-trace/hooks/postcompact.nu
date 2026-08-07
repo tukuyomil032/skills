@@ -1,6 +1,8 @@
 use hook-utils.nu [read-input value]
 
-def main [] {
+# --host is accepted for a uniform registration string across hosts; the
+# timestamp this hook writes is shared, so nothing here diverges.
+def main [--host: string = 'claude'] {
   let input = (read-input)
 
   let cwd = (value $input cwd)

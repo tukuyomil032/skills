@@ -1,6 +1,6 @@
-use hook-utils.nu [read-input value]
+use hook-utils.nu [read-input value run-hint reset-hint]
 
-def main [] {
+def main [--host: string = 'claude'] {
   let input = (read-input)
 
   let cwd = (value $input cwd)
@@ -24,7 +24,7 @@ def main [] {
 
     print -e '  /compact の前に以下を実行してください:'
 
-    print -e '    /cctrace:run'
+    print -e $'    (run-hint $host)'
 
     print -e '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
 
@@ -61,11 +61,13 @@ def main [] {
 
   print -e '  /compact の前に以下を実行してください:'
 
-  print -e '    /cctrace:run'
+  print -e $'    (run-hint $host)'
 
   print -e ''
 
-  print -e '  (/cctrace:reset で強制スキップも可能)'
+  let reset_cmd = (reset-hint $host)
+
+  print -e $'  ($reset_cmd) で強制スキップも可能です。'
 
   print -e '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━'
 
