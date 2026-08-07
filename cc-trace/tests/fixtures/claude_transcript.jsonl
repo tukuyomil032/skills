@@ -1,0 +1,8 @@
+{"type": "user", "message": {"role": "user", "content": "Rust を採用しました。なぜなら性能が必要です。"}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "thinking", "thinking": "内部思考（抽出されないこと）"}, {"type": "text", "text": "了解。案A を採用します。"}, {"type": "tool_use", "name": "Write", "input": {"file_path": "src/main.rs"}}]}}
+{ this line is not valid json
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Bash", "input": {"command": "echo hi > notes.md && touch scratch.txt"}}]}}
+{"type": "user", "message": {"role": "user", "content": "TODO: 次のフェーズで対応"}}
+{"role": "assistant", "content": "これは変哲もない相槌の一文。"}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_use", "name": "Edit", "input": {"file_path": "src/main.rs"}}]}}
+{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "tool_result", "content": "ignored"}]}}
