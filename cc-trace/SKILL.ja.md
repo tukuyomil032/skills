@@ -11,7 +11,7 @@ aliases:
 license: MIT
 ---
 
-# cctrace — Context Snapshot スキル
+# cctrace — Context Causality Trace（Context Snapshot スキル）
 
 compact が会話履歴を消去する前に、技術的な意思決定の「Why（理由）」を保存します。
 
@@ -71,7 +71,7 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
    # Codex の場合は以下も実行:
    # chmod +x ~/.codex/skills/cctrace/hooks/*.sh
    ```
-   hook 設定との互換性のため入口は `.sh` のままやけど、実装本体は隣の `.nu` ファイルへ
+   hook 設定との互換性のため入口は `.sh` のままだが、実装本体は隣の `.nu` ファイルへ
    移行している。hook を有効化する前に Nushell をインストールして、`nu` を `PATH` へ
    追加しておくこと。
 
@@ -80,7 +80,7 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
    ```bash
    codex features list | rg '^hooks'
    ```
-   - `true` と出た（codex-cli 0.145.0 以降の既定。`hooks` は stable 扱い）→ 何もせんでよい。
+   - `true` と出た（codex-cli 0.145.0 以降の既定。`hooks` は stable 扱い）→ 何もしなくてよい。
      **`config.toml` を編集しないこと。**
    - `false` と出た、あるいは古いビルドで `hooks` キー自体が無い → ユーザーが明示的に
      有効化する必要がある。`~/.codex/config.toml.cctrace-bak` にバックアップを取ってから、
@@ -93,24 +93,37 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
 
      旧内容と新内容の unified diff をユーザーに提示し、適用してよいか平文で尋ね、
      **明示的な yes を待ってから**書き込む。上記3パターンのどれにも当てはまらん形の
-     ファイルやった場合は、自動編集を諦めて追記すべき2行を表示し、ユーザーに手動で
-     やってもらう。`config.toml` が壊れると Codex 自体が起動せんようになる。
+     ファイルだった場合は、自動編集を諦めて追記すべき2行を表示し、ユーザーに手動で
+     やってもらう。`config.toml` が壊れると Codex 自体が起動しなくなる。
 
 3. 現在の作業ディレクトリに `.cctrace/` ディレクトリを作成する。
 
 4. `.cctrace/config.json` をデフォルト設定で作成する:
    ```json
    {
-     "model": null,
-     "codex_model": null,
+     "model": "sonnet-4.6",
+     "codex_preset": null,
      "detail_level": "full",
      "proactive_threshold": null
    }
    ```
-   このファイルは両ホストで共有するが、モデル名だけは共有できひん。Claude のモデル名を
+   このファイルは両ホストで共有するが、モデル名だけは共有できない。Claude のモデル名を
    `codex exec -m` に渡すと失敗し、要約が**無言で生成されなくなる**。そのため `model` は
-   Claude Code だけが、`codex_model` は Codex だけが読む。どちらも `null` なら
-   そのホストの既定に従う（Claude Code は `claude-sonnet-4-6`、Codex は Codex 側の設定値）。
+   Claude Code だけが、`codex_preset` は Codex だけが読む。
+
+   - `model` は生のモデルIDではなく Claude 用のエイリアス: `"sonnet-4.6"`（デフォルト）
+     または `"sonnet-5"`。`null` は `"sonnet-4.6"` にフォールバックする。
+   - `codex_preset` は Codex 用のモデル + reasoning effort の組み合わせをプリセット名で
+     選ぶ: `"pattern1"` または `"pattern2"`。`null`（デフォルト）は「Codex 自身の既定に
+     従う」ことを意味し、`-m` も `-c model_reasoning_effort` も一切渡さない。
+
+   | preset | モデルエイリアス | 実モデルID | reasoning effort |
+   |---|---|---|---|
+   | `pattern1` | Luna | `gpt-5.6-luna` | high |
+   | `pattern2` | Terra | `gpt-5.6-terra` | low |
+
+   これらの対応関係は `hooks/hook-utils.nu`（`claude-model-alias`、`codex-preset-table`）に
+   固定で定義されている。エイリアスやプリセットの中身を変えたい場合はそのファイルを編集する。
 
 5. `.gitignore` への追記を確認する（Claude Code は AskUserQuestion、Codex は平文）:
    - 選択肢: [追記する, スキップする]
@@ -225,8 +238,8 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
      `~/.codex/session_index.jsonl` も `id` / `thread_name` / `updated_at` しか持たない。
      新しい rollout ファイルを順に開いて1行目を読むのが唯一の方法。
 
-3. `.cctrace/config.json` から `model` と `detail_level` を取得する。`model` が null または
-   未設定なら「ホストの既定に従う」という意味。
+3. `.cctrace/config.json` から `model`（Codex では `codex_preset`）と `detail_level` を
+   取得する。値が null または未設定なら「ホストの既定に従う」という意味。
 
 4. トランスクリプト処理スクリプトを実行してプロンプトを構築する。`--host` を渡すこと:
    ```bash
@@ -238,18 +251,20 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
 
 5. そのプロンプトを、ホスト自身の CLI でスナップショットの markdown に変換する。
 
-   **Claude Code** — サマリーは stdout に返る:
+   **Claude Code** — サマリーは stdout に返る。`<model>` はエイリアスを解決した実モデルID
+   （例: `sonnet-4.6` → `claude-sonnet-4-6`）:
    ```bash
    python3 <skill-dir>/scripts/process_transcript.py --host claude "<transcript>" "<cwd>" "<detail>" \
      | claude -p --model <model>
    ```
 
    **Codex** — `--output-last-message` はサマリーを**ファイル**に書くので、後から読み直すこと。
-   モデルが未設定なら `-m` ごと省略する:
+   `codex_preset` が未設定なら `-m` と `-c model_reasoning_effort` の両方を省略する:
    ```bash
    tmp=$(mktemp -t cctrace-summary)
    python3 <skill-dir>/scripts/process_transcript.py --host codex "<transcript>" "<cwd>" "<detail>" \
-     | codex exec --skip-git-repo-check -C "<cwd>" -s read-only -m <model> -o "$tmp" -
+     | codex exec --skip-git-repo-check -C "<cwd>" -s read-only -m <model> \
+         -c model_reasoning_effort="<effort>" -o "$tmp" -
    cat "$tmp"
    ```
 
@@ -272,7 +287,8 @@ compact が会話履歴を消去する前に、技術的な意思決定の「Why
 2. 現在の設定をフォーマットされたブロックで表示する。
 
 3. どの設定を変更するか尋ねる（Claude Code は AskUserQuestion の複数選択、Codex は平文の一覧）:
-   - model（AI モデル。null で各ホストの既定に従う）
+   - model（Claude 用エイリアス。`sonnet-4.6` / `sonnet-5`、null で `sonnet-4.6`）
+   - codex_preset（Codex 用モデル+effort プリセット。`pattern1` / `pattern2`、null で Codex の既定）
    - detail_level（minimal / full）
    - proactive_threshold（コンテキスト使用率 %、null で無効）
    - 変更しない

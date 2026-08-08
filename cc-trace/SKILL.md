@@ -10,7 +10,7 @@ aliases:
 license: MIT
 ---
 
-# cctrace — Context Snapshot Skill
+# cctrace — Context Causality Trace (Context Snapshot Skill)
 
 Saves the "Why" behind technical decisions before compaction wipes the conversation history.
 
@@ -101,16 +101,29 @@ Two host differences affect almost every command:
 4. Create `.cctrace/config.json` with defaults:
    ```json
    {
-     "model": null,
-     "codex_model": null,
+     "model": "sonnet-4.6",
+     "codex_preset": null,
      "detail_level": "full",
      "proactive_threshold": null
    }
    ```
    The file is shared between hosts but a model name is not: handing Claude's model to
    `codex exec -m` fails and the summary silently never gets written. So `model` is read only
-   by Claude Code and `codex_model` only by Codex. `null` on either means "use that host's own
-   default" — `claude-sonnet-4-6` for Claude Code, whatever Codex is configured with for Codex.
+   by Claude Code and `codex_preset` only by Codex.
+
+   - `model` is a Claude alias, not a raw model ID: `"sonnet-4.6"` (default) or `"sonnet-5"`.
+     `null` falls back to `"sonnet-4.6"`.
+   - `codex_preset` selects a Codex model+reasoning-effort pair by name: `"pattern1"` or
+     `"pattern2"`. `null` (the default) means "use Codex's own default" — no `-m` or
+     `-c model_reasoning_effort` is passed at all.
+
+   | preset | model alias | actual model ID | reasoning effort |
+   |---|---|---|---|
+   | `pattern1` | Luna | `gpt-5.6-luna` | high |
+   | `pattern2` | Terra | `gpt-5.6-terra` | low |
+
+   These mappings are fixed in `hooks/hook-utils.nu` (`claude-model-alias`,
+   `codex-preset-table`) — edit that file to change what an alias or preset resolves to.
 
 5. Confirm the `.gitignore` update (AskUserQuestion on Claude Code, plain text on Codex):
    - Options: [追記する, スキップする]
@@ -226,8 +239,8 @@ Two host differences affect almost every command:
      which only carries `id` / `thread_name` / `updated_at` — so walking the newest rollout
      files and reading line 1 of each is the only way.
 
-3. Get `model` and `detail_level` from `.cctrace/config.json`. A null/absent `model` means
-   "use the host default".
+3. Get `model` (or `codex_preset` on Codex) and `detail_level` from `.cctrace/config.json`. A
+   null/absent value means "use the host default".
 
 4. Run the transcript processor to build the prompt. Pass `--host`:
    ```bash
@@ -239,18 +252,20 @@ Two host differences affect almost every command:
 
 5. Turn that prompt into snapshot markdown with the host's own CLI.
 
-   **Claude Code** — the summary arrives on stdout:
+   **Claude Code** — the summary arrives on stdout. `<model>` is the alias resolved to its
+   actual model ID (e.g. `sonnet-4.6` → `claude-sonnet-4-6`):
    ```bash
    python3 <skill-dir>/scripts/process_transcript.py --host claude "<transcript>" "<cwd>" "<detail>" \
      | claude -p --model <model>
    ```
 
    **Codex** — `--output-last-message` writes the summary to a **file**, so read it back
-   afterwards. Omit `-m` entirely when no model is configured:
+   afterwards. Omit `-m` and `-c model_reasoning_effort` entirely when `codex_preset` is unset:
    ```bash
    tmp=$(mktemp -t cctrace-summary)
    python3 <skill-dir>/scripts/process_transcript.py --host codex "<transcript>" "<cwd>" "<detail>" \
-     | codex exec --skip-git-repo-check -C "<cwd>" -s read-only -m <model> -o "$tmp" -
+     | codex exec --skip-git-repo-check -C "<cwd>" -s read-only -m <model> \
+         -c model_reasoning_effort="<effort>" -o "$tmp" -
    cat "$tmp"
    ```
 
@@ -274,7 +289,8 @@ Two host differences affect almost every command:
 
 3. Ask which settings to change — AskUserQuestion (multi-select) on Claude Code, a plain-text
    list on Codex:
-   - model（AI モデル。null で各ホストの既定に従う）
+   - model（Claude 用エイリアス。`sonnet-4.6` / `sonnet-5`、null で `sonnet-4.6`）
+   - codex_preset（Codex 用モデル+effort プリセット。`pattern1` / `pattern2`、null で Codex の既定）
    - detail_level（minimal / full）
    - proactive_threshold（コンテキスト使用率 %, null で無効）
    - 変更しない
