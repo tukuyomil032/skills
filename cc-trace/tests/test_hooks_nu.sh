@@ -191,7 +191,7 @@ TRANSCRIPT="$SKILL_DIR/tests/fixtures/codex_rollout.jsonl"
 run_hook precompact-auto.nu codex "{\"cwd\":\"$NOOPT\",\"transcript_path\":\"$TRANSCRIPT\"}"
 assert_eq "skips a project that never opted in" 0 "$RC"
 
-printf '{"codex_model":"gpt-5.5-codex","detail_level":"full"}' >"$PROJ/.cctrace/config.json"
+printf '{"codex_preset":"pattern1","detail_level":"full"}' >"$PROJ/.cctrace/config.json"
 rm -f "$PROJ"/.cctrace/*-codex.md
 run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
 assert_eq "exits 0" 0 "$RC"
@@ -201,7 +201,8 @@ assert_contains "runs codex exec" "$ARGV" "exec"
 assert_contains "skips the git repo check" "$ARGV" "--skip-git-repo-check"
 assert_contains "pins the working directory" "$ARGV" "-C $PROJ"
 assert_contains "sandboxes the summarizer" "$ARGV" "-s read-only"
-assert_contains "passes the configured model" "$ARGV" "-m gpt-5.5-codex"
+assert_contains "pattern1 resolves to the luna model" "$ARGV" "-m gpt-5.6-luna"
+assert_contains "pattern1 resolves to high effort" "$ARGV" "model_reasoning_effort=high"
 STDIN_SEEN="$(cat "$CCTRACE_STUB_STDIN")"
 assert_contains "feeds the built prompt in on stdin" "$STDIN_SEEN" "# cctrace: Context Snapshot"
 assert_contains "prompt lists files parsed from the rollout" "$STDIN_SEEN" "src/new.py"
@@ -211,31 +212,39 @@ assert_file_exists "writes a host-suffixed archive" "$ARCHIVE"
 assert_eq "archive holds the generated body" "CODEX SNAPSHOT BODY" "$(cat "$ARCHIVE" 2>/dev/null)"
 assert_eq "latest-summary.md mirrors the archive" "CODEX SNAPSHOT BODY" "$(cat "$PROJ/.cctrace/latest-summary.md")"
 
-# config.json is shared, so each host reads its own model key. A pre-Codex
-# config carries only `model`, holding a Claude model name that codex exec
-# would reject - Codex must not pick it up.
-printf '{"model":"claude-sonnet-4-6","detail_level":"full"}' >"$PROJ/.cctrace/config.json"
+# config.json is shared, so each host reads its own key. A pre-Codex config
+# carries only `model`, holding a Claude alias that codex exec would reject -
+# Codex must not pick it up.
+printf '{"model":"sonnet-4.6","detail_level":"full"}' >"$PROJ/.cctrace/config.json"
 run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
-assert_not_contains "codex ignores the legacy claude-only model key" "$(cat "$CCTRACE_STUB_ARGV")" "claude-sonnet-4-6"
+assert_not_contains "codex ignores the legacy claude-only model key" "$(cat "$CCTRACE_STUB_ARGV")" "sonnet"
 assert_not_contains "and passes no -m at all" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
 
-printf '{"model":"claude-sonnet-4-6","codex_model":"gpt-5.5-codex"}' >"$PROJ/.cctrace/config.json"
+printf '{"model":"sonnet-4.6","codex_preset":"pattern2"}' >"$PROJ/.cctrace/config.json"
 run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
-assert_contains "codex uses codex_model when set" "$(cat "$CCTRACE_STUB_ARGV")" "-m gpt-5.5-codex"
+ARGV="$(cat "$CCTRACE_STUB_ARGV")"
+assert_contains "codex uses codex_preset when set" "$ARGV" "-m gpt-5.6-terra"
+assert_contains "pattern2 resolves to low effort" "$ARGV" "model_reasoning_effort=low"
 
-printf '{"codex_model":null,"detail_level":"full"}' >"$PROJ/.cctrace/config.json"
+printf '{"codex_preset":null,"detail_level":"full"}' >"$PROJ/.cctrace/config.json"
 run_hook precompact-auto.nu codex "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
-assert_not_contains "a null codex_model omits -m so Codex picks its own" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
+assert_not_contains "a null codex_preset omits -m so Codex picks its own" "$(cat "$CCTRACE_STUB_ARGV")" "-m "
+assert_not_contains "and omits the effort override too" "$(cat "$CCTRACE_STUB_ARGV")" "model_reasoning_effort"
 
 rm -f "$PROJ"/.cctrace/*-claude.md
-printf '{"model":null,"codex_model":"gpt-5.5-codex"}' >"$PROJ/.cctrace/config.json"
+printf '{"model":"sonnet-5","codex_preset":"pattern1"}' >"$PROJ/.cctrace/config.json"
 run_hook precompact-auto.nu claude "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
 ARGV="$(cat "$CCTRACE_STUB_ARGV")"
 assert_contains "claude path still uses print mode" "$ARGV" "-p --model"
-assert_contains "a null model falls back to the Claude default" "$ARGV" "claude-sonnet-4-6"
-assert_not_contains "claude ignores codex_model" "$ARGV" "gpt-5.5-codex"
+assert_contains "resolves the sonnet-5 alias" "$ARGV" "claude-sonnet-5"
+assert_not_contains "claude ignores codex_preset" "$ARGV" "gpt-5.6"
 ARCHIVE="$(find "$PROJ/.cctrace" -name '*-claude.md' | head -1)"
 assert_file_exists "writes a claude-suffixed archive" "$ARCHIVE"
+
+rm -f "$PROJ"/.cctrace/*-claude.md
+printf '{"model":null,"codex_preset":"pattern1"}' >"$PROJ/.cctrace/config.json"
+run_hook precompact-auto.nu claude "{\"cwd\":\"$PROJ\",\"transcript_path\":\"$TRANSCRIPT\"}"
+assert_contains "a null model alias falls back to the Claude default" "$(cat "$CCTRACE_STUB_ARGV")" "claude-sonnet-4-6"
 
 echo
 echo "passed: $PASS   failed: $FAIL"

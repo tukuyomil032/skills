@@ -3,6 +3,7 @@ use hook-utils.nu [
   value
   skill-dir
   config-model
+  config-codex-preset
   archive-suffix
   summarize
 ]
@@ -28,6 +29,8 @@ def main [--host: string = 'claude'] {
 
   let model = (config-model $config $host)
 
+  let effort = if $host == 'codex' { (config-codex-preset $config).effort } else { '' }
+
   let detail = $config | get -o detail_level | default 'full'
 
   let skill_dir = (skill-dir $project $host)
@@ -48,7 +51,7 @@ def main [--host: string = 'claude'] {
 
   let latest = $dir | path join 'latest-summary.md'
 
-  let generated = (summarize $prompt.stdout $model $host $project)
+  let generated = (summarize $prompt.stdout $model $effort $host $project)
 
   if $generated.exit_code == 0 and not ($generated.stdout | str trim | is-empty) {
     $generated.stdout | save -f $archive

@@ -32,19 +32,48 @@ export def skill-dir [project: string, host: string] {
   $candidates | where {|path| $path | path exists} | first | default ''
 }
 
-# .cctrace/config.json is shared between the two hosts, but a model name is not:
-# passing Claude's model to `codex exec -m` fails, and the summary silently never
-# gets written. So each host reads its own key. `model` stays Claude's, which
-# keeps every config.json written before Codex support was added working.
+# Claude model aliases -> real model IDs. Aliases keep config.json readable
+# without callers having to know Anthropic's model-ID naming scheme.
+def claude-model-alias [alias: string] {
+  match $alias {
+    'sonnet-5' => 'claude-sonnet-5'
+    _ => 'claude-sonnet-4-6'
+  }
+}
+
+# Codex model+effort presets. Each preset pairs a GPT-5.6 variant with a
+# reasoning effort level. Edit this table to change what a preset resolves
+# to; config.json only ever stores the preset name, not the raw model ID.
+def codex-preset-table [] {
+  {
+    pattern1: {model: 'gpt-5.6-luna', effort: 'high'}
+    pattern2: {model: 'gpt-5.6-terra', effort: 'low'}
+  }
+}
+
+# .cctrace/config.json is shared between the two hosts, but a model name is
+# not: passing Claude's model to `codex exec -m` fails, and the summary
+# silently never gets written. So each host reads its own key — `model`
+# (a Claude alias) for Claude Code, `codex_preset` (a preset name) for Codex.
 #
 # An empty result means "let the host CLI pick" — Codex has no stable default
 # model name worth hardcoding.
 export def config-model [config: record, host: string] {
   if $host == 'codex' {
-    $config | get -o codex_model | default ''
+    (config-codex-preset $config).model
   } else {
-    $config | get -o model | default 'claude-sonnet-4-6'
+    let alias = $config | get -o model | default 'sonnet-4.6'
+
+    claude-model-alias $alias
   }
+}
+
+# Resolves `codex_preset` to its {model, effort} pair. An unset or unknown
+# preset resolves to empty strings, meaning "let Codex pick its own".
+export def config-codex-preset [config: record] {
+  let preset = $config | get -o codex_preset | default ''
+
+  codex-preset-table | get -o $preset | default {model: '' effort: ''}
 }
 
 # Archives carry the host that wrote them, because .cctrace/ is shared between
@@ -82,9 +111,13 @@ export def reset-hint [host: string] {
 # Turn a snapshot prompt into snapshot markdown using the host's own CLI.
 # Returns { exit_code, stdout } for both hosts; callers treat any failure as
 # "skip silently" so compaction is never blocked by a summarizer problem.
+#
+# `effort` is Codex-only (a `model_reasoning_effort` value from a preset) and
+# ignored on Claude Code, which has no equivalent CLI flag.
 export def summarize [
   prompt: string
   model: string
+  effort: string
   host: string
   project: string
 ] {
@@ -96,9 +129,11 @@ export def summarize [
 
     let model_args = if ($model | is-empty) { [] } else { ['-m' $model] }
 
+    let effort_args = if ($effort | is-empty) { [] } else { ['-c' $'model_reasoning_effort=($effort)'] }
+
     let result = (
       $prompt
-      | ^codex exec --skip-git-repo-check -C $project -s read-only ...$model_args -o $tmp -
+      | ^codex exec --skip-git-repo-check -C $project -s read-only ...$model_args ...$effort_args -o $tmp -
       | complete
     )
 
