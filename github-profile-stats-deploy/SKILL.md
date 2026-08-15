@@ -109,7 +109,7 @@ reference file only when that step's note tells you to, not up front.
 4. **After changing any environment variable or secret, redeploy and verify
    the actual served content — don't trust a green build/Action alone.**
    A successful build only proves the code compiled, not that the card
-   renders correctly. See `references/diagnosing-errors.md#L63-76` for the
+   renders correctly. See `references/diagnosing-errors.md#L108-121` for the
    verification command, and if you're running the static-SVG setup, also
    trigger that generation workflow once so the fix reaches the README
    immediately instead of waiting for its next scheduled run.

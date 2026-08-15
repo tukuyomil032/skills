@@ -60,6 +60,51 @@ place per registered variable. Copy the new value via **triple-click**
 (selects the whole line cleanly, unlike drag-select) → paste into each
 place it's registered, overwriting the old value completely → redeploy.
 
+## The SVG doesn't render at all / GitHub shows "Invalid image source"
+
+This is a different failure mode from the three above: the problem isn't
+error *text inside* the SVG, it's stray content *before* the SVG. If GitHub
+refuses to render a committed SVG with something like "Error rendering
+embedded code / Invalid image source", check what's actually at the start
+of the file rather than assuming the data itself is wrong:
+
+```bash
+curl -sS "<the card's URL>" | head -c 300
+# or, for a committed static SVG:
+gh api repos/<owner>/<repo>/contents/<path-to-svg> --jq '.content' | base64 -d | head -c 300
+```
+
+If the response doesn't start with `<svg`, the file isn't valid XML/SVG
+even if the real card content is further down — a browser or GitHub's
+preview will refuse to render it at all, and no amount of fixing the token
+or the data will help until the leading garbage is gone.
+
+A common cause with PHP-based forks: PHP raises deprecation/warning notices
+as plain HTML (`<b>Deprecated</b>: ...`, `<b>Warning</b>: ...`) directly
+into stdout when `display_errors` is on, and that happens *before* the
+script's actual output — so it ends up prepended to the SVG/JSON body. This
+tends to surface right after Vercel bumps its underlying PHP version: PHP
+8.4 started deprecating "implicitly nullable" function parameters (a
+parameter typed e.g. `string $x = null` without an explicit `?string`), and
+older stat-card fork code is full of that pattern. Confirm the PHP version
+via the deploy's response headers (`curl -sI <url>` → `x-powered-by`), then
+check whether the leaked text mentions "Implicitly marking parameter ...
+nullable is deprecated" or similar.
+
+**Fix** (in your own fork — this isn't something you can fix from the
+consuming repo): suppress error output at the top of the PHP entry point,
+right after `declare(strict_types=1);` if present (that declaration must be
+the first statement in the file) and before anything else runs:
+
+```php
+error_reporting(E_ALL & ~E_DEPRECATED);
+ini_set('display_errors', '0');
+```
+
+Redeploy, then re-check with the same `head -c 300` command — the response
+should now start cleanly with `<svg` (or `{` for a JSON endpoint) with no
+leading HTML.
+
 ## After any fix in this file
 
 An environment variable change never applies to an already-running
