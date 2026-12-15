@@ -1,0 +1,188 @@
+{
+  "name": "mcv-beta2-fit",
+  "hero": {
+    "col": [
+      6,
+      14
+    ],
+    "row": [
+      4,
+      8
+    ],
+    "word": "MC-Vector"
+  },
+  "margin": 0.07,
+  "columns": [
+    {
+      "col": [
+        0,
+        6
+      ],
+      "stack": [
+        {
+          "id": "general",
+          "kind": "render-float",
+          "aspect": 1.6331360946745561,
+          "label": "bottom"
+        },
+        {
+          "id": "permissions",
+          "kind": "render-float",
+          "aspect": 1.2826086956521738,
+          "label": "bottom"
+        },
+        {
+          "split": [
+            {
+              "cols": 3,
+              "stack": [
+                {
+                  "id": "version",
+                  "kind": "version-lockup",
+                  "aspect": 1.0,
+                  "label": "center",
+                  "rows": 2
+                }
+              ]
+            },
+            {
+              "cols": 3,
+              "stack": [
+                {
+                  "id": "mark",
+                  "kind": "icon-beside",
+                  "aspect": 1.0,
+                  "label": "beside",
+                  "rows": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "col": [
+        6,
+        14
+      ],
+      "stack": [
+        {
+          "id": "drag",
+          "kind": "render-float",
+          "aspect": 8.333333333333334,
+          "label": "bottom"
+        },
+        {
+          "id": "updates",
+          "kind": "render-beside",
+          "aspect": 3.027027027027027,
+          "label": "beside"
+        },
+        {
+          "hero": true
+        },
+        {
+          "split": [
+            {
+              "cols": 4,
+              "stack": [
+                {
+                  "id": "effort",
+                  "kind": "render-float",
+                  "aspect": 2.4332129963898916,
+                  "label": "bottom"
+                }
+              ]
+            },
+            {
+              "cols": 4,
+              "stack": [
+                {
+                  "id": "puzzle",
+                  "kind": "icon-beside",
+                  "aspect": 1.1974358974358974,
+                  "label": "beside",
+                  "rows": 2
+                },
+                {
+                  "id": "hammer",
+                  "kind": "icon-beside",
+                  "aspect": 1.0565217391304347,
+                  "label": "beside",
+                  "rows": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "col": [
+        14,
+        20
+      ],
+      "stack": [
+        {
+          "id": "approval",
+          "kind": "render-float",
+          "aspect": 0.8421052631578947,
+          "label": "bottom"
+        },
+        {
+          "id": "hub",
+          "kind": "render-float",
+          "aspect": 1.9099804305283756,
+          "label": "bottom"
+        }
+      ]
+    }
+  ],
+  "_synthetic_image_sizes": {
+    "general": [
+      1104,
+      676
+    ],
+    "permissions": [
+      944,
+      736
+    ],
+    "version": [
+      1104,
+      1104
+    ],
+    "mark": [
+      600,
+      600
+    ],
+    "drag": [
+      1000,
+      120
+    ],
+    "updates": [
+      896,
+      296
+    ],
+    "effort": [
+      674,
+      277
+    ],
+    "puzzle": [
+      467,
+      390
+    ],
+    "hammer": [
+      486,
+      460
+    ],
+    "approval": [
+      896,
+      1064
+    ],
+    "hub": [
+      976,
+      511
+    ]
+  }
+}

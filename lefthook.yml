@@ -22,3 +22,10 @@ pre-commit:
       glob: 'video-frame-reader/**/*.py'
       run: zsh -l -c "ruff format video-frame-reader/scripts video-frame-reader/tests && ruff check --fix video-frame-reader/scripts video-frame-reader/tests"
       stage_fixed: true
+    lint-format-python-release-bento:
+      glob: 'release-bento/**/*.py'
+      run: zsh -l -c "ruff format release-bento/scripts release-bento/tests && ruff check --fix release-bento/scripts release-bento/tests"
+      stage_fixed: true
+    test-python-release-bento:
+      glob: 'release-bento/**/*.py'
+      run: zsh -l -c "cd release-bento && uv run --with pytest python -m pytest tests/ -q"
