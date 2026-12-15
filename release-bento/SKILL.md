@@ -89,7 +89,8 @@ In `<work_dir>/<version>/`:
 
 ### 9. Record
 After the user accepts the image, run `scripts/profile.py record ...` with the template, tiles, image and outputs, so the
-next release starts from this history.
+next release starts from this history. The script writes plain `json.dumps` layout; if the project formats JSON
+(oxfmt, prettier, biome), run that formatter on `.release-bento.json` afterwards so its lint stays green.
 
 ## References
 - [references/profile.md](references/profile.md): `.release-bento.json` fields and the first-run questions.

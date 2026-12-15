@@ -68,4 +68,5 @@ Find as much as possible before asking.
    workflow asks whether to build one.
 7. Icon palette: propose the brand gradient stops.
 
-Write the file, run `profile.py check`, and tell the user to commit it.
+Write the file, run the project's JSON formatter on it if it has one (MC-Vector's lint runs `oxfmt --check` on every
+JSON file), run `profile.py check`, and tell the user to commit it.

@@ -58,7 +58,7 @@ description: 新しいバージョンの変更点を1枚で伝えるリリース
 5. `review/tiles/*-100.png` と hero の拡大確認画像を自分で見てから、全体をユーザーに見せる。
 
 ### 9. 記録
-ユーザーが画像を受け入れたら、`scripts/profile.py record ...` で使ったテンプレート、タイル、画像、出力を書き足す。次のリリースはこの履歴から始まる。
+ユーザーが画像を受け入れたら、`scripts/profile.py record ...` で使ったテンプレート、タイル、画像、出力を書き足す。次のリリースはこの履歴から始まる。スクリプトは Python の `json.dumps` の書式で書き出す。プロジェクトが JSON を整形ツール（oxfmt、prettier、biome など）で揃えている場合は、書き足したあとに `.release-bento.json` にもかけて、lint が落ちないようにする。
 
 ## 参考資料
 - [references/profile.md](references/profile.md): `.release-bento.json` の項目と、初回に聞くこと
