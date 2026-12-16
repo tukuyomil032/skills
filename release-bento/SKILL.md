@@ -72,7 +72,8 @@ Write 2–3 layout specs that differ in which column holds what, then for each r
 `scripts/fit_template.py spec.json --out template.json --report --preview preview.png`. The script sizes every tile from
 its photo so the frame is only a little larger than the photo (6–8 % margin) and never enlarges a photo. Drop or rework a
 variant whose report warns about low fill or heavy shrinking. Show the previews side by side and ask which one. Pass the
-names from `scripts/profile.py avoid` so you do not repeat the last release's arrangement. Details and spec format:
+names from `scripts/profile.py avoid` so you do not repeat the last release's arrangement. Add `--no-labels` to draw the preview
+without slot ids or the hero word (for example when the preview itself becomes a photo in the Bento). Details and spec format:
 [references/craft-rules.md](references/craft-rules.md).
 
 ### 7. Outputs

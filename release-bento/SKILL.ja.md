@@ -44,7 +44,7 @@ description: 新しいバージョンの変更点を1枚で伝えるリリース
 `labels.language` の言語で、タイルごとにラベルを1つ出す。1〜5語、先頭だけ大文字（英語の場合）、写真に写っているものを言う。「&」ではなく「and」、ダッシュは使わない。固有名詞は `brand.proper_nouns` に従う。「タイル、写真、ラベル」の表で見せて、直すところを聞く。
 
 ### 6. 配置
-列の使い方が違う配置案を2〜3個書き、それぞれ `scripts/fit_template.py spec.json --out template.json --report --preview preview.png` を実行する。スクリプトは写真からタイルの大きさを決める。枠は写真より少し大きいだけ（余白6〜8%）で、写真を引き伸ばすことはない。報告で「余白が多い」「大きく縮む」と出た案は直すか外す。下絵を並べて見せ、どれにするか聞く。前のリリースと同じ並べ方にならないよう、`scripts/profile.py avoid` の結果も見る。書き方と考え方は [references/craft-rules.md](references/craft-rules.md) にある。
+列の使い方が違う配置案を2〜3個書き、それぞれ `scripts/fit_template.py spec.json --out template.json --report --preview preview.png` を実行する。スクリプトは写真からタイルの大きさを決める。枠は写真より少し大きいだけ（余白6〜8%）で、写真を引き伸ばすことはない。報告で「余白が多い」「大きく縮む」と出た案は直すか外す。下絵を並べて見せ、どれにするか聞く。前のリリースと同じ並べ方にならないよう、`scripts/profile.py avoid` の結果も見る。下絵そのものをBentoの写真に使うときは `--no-labels` を付けると、タイルのIDとヒーローの文字を描かない下絵になる。書き方と考え方は [references/craft-rules.md](references/craft-rules.md) にある。
 
 ### 7. 出力
 今回作るものを聞く。3840x2160 の Bento、Web 用の 1600px 版（`--export-1600`）、16:10 版（`--also-16x10`）、SNS 用の4枚組（`--carousel carousel-b`）。前回の `outputs` をおすすめにする。

@@ -272,7 +272,7 @@ def report(spec, template, base):
         )
 
 
-def preview(spec, template, base, out):
+def preview(spec, template, base, out, *, labels=True):
     canvas = Image.new("RGB", (1920, 1080), "#E9E9E9")
     draw = ImageDraw.Draw(canvas)
     nodes = tile_nodes(spec)
@@ -290,11 +290,12 @@ def preview(spec, template, base, out):
             mask = Image.new("L", gradient.size)
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=36, fill=255)
             canvas.paste(gradient, (int(x), int(y)), mask)
-            draw.text(
-                (x + 30, y + h / 2),
-                spec.get("hero", {}).get("word", "Hero"),
-                fill="white",
-            )
+            if labels:
+                draw.text(
+                    (x + 30, y + h / 2),
+                    spec.get("hero", {}).get("word", "Hero"),
+                    fill="white",
+                )
         else:
             node = nodes[s["id"]]
             item = geometry(node, c1 - c0, r1 - r0, spec.get("margin", 0.07), base)
@@ -314,7 +315,8 @@ def preview(spec, template, base, out):
                     ),
                     photo,
                 )
-        draw.text((x + 12, y + 10), s["id"], fill="#333333")
+        if labels:
+            draw.text((x + 12, y + 10), s["id"], fill="#333333")
     Path(out).parent.mkdir(parents=True, exist_ok=True)
     canvas.save(out)
 
@@ -325,6 +327,11 @@ def main(argv=None):
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--report", action="store_true")
     parser.add_argument("--preview", type=Path)
+    parser.add_argument(
+        "--no-labels",
+        action="store_true",
+        help="Draw the preview without slot ids or the hero word",
+    )
     args = parser.parse_args(argv)
     try:
         spec = json.loads(args.spec.read_text())
@@ -335,7 +342,7 @@ def main(argv=None):
         if args.report:
             report(spec, template, base)
         if args.preview:
-            preview(spec, template, base, args.preview)
+            preview(spec, template, base, args.preview, labels=not args.no_labels)
     except (ValueError, OSError, KeyError, TypeError) as error:
         parser.exit(1, f"fit_template: {error}\n")
 
