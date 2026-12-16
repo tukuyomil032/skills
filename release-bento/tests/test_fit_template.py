@@ -75,6 +75,29 @@ def test_native_cap_and_report(tmp_path, capsys):
     assert Image.open(tmp_path / "preview.png").size == (1920, 1080)
 
 
+def test_preview_no_labels(tmp_path):
+    Image.new("RGBA", (100, 50), "red").save(tmp_path / "tiny.png")
+    node = {"id": "tiny", "image": "tiny.png", "kind": "render-float"}
+    spec = {"name": "tiny", "columns": [{"col": [0, 20], "stack": [node]}]}
+    path = tmp_path / "spec.json"
+    path.write_text(json.dumps(spec))
+    out = str(tmp_path / "template.json")
+    main([str(path), "--out", out, "--preview", str(tmp_path / "labelled.png")])
+    main(
+        [
+            str(path),
+            "--out",
+            out,
+            "--preview",
+            str(tmp_path / "plain.png"),
+            "--no-labels",
+        ]
+    )
+    plain = Image.open(tmp_path / "plain.png")
+    assert plain.size == (1920, 1080)
+    assert plain.tobytes() != Image.open(tmp_path / "labelled.png").tobytes()
+
+
 def test_beta2_fixture(tmp_path):
     path = Path(__file__).parent / "fixtures" / "beta2-layout.json"
     spec = json.loads(path.read_text())
